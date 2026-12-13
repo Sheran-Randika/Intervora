@@ -110,13 +110,17 @@ async function buildHeroVideo(payload: Payload): Promise<Buffer | null> {
       inputs.push('-i', file)
     }
     const frames = SEC * FPS
+    // Motion is a pure function of the output frame number (`on`), so it is
+    // evenly paced, and kept gentle: an 8% zoom or pan over five seconds.
+    const t = `(on/${frames - 1})`
     const moves = [
-      `z='min(zoom+0.0009,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow push in
-      `z='1.12-on*0.0009':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow pull out
-      `z='1.1':x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)'`, // pan right
-      `z='1.1':x='(iw-iw/zoom)*(1-on/${frames})':y='ih/2-(ih/zoom/2)'`, // pan left
+      `z='1+0.08*${t}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow push in
+      `z='1.08-0.08*${t}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow pull out
+      `z='1.08':x='(iw-iw/zoom)*${t}':y='ih/2-(ih/zoom/2)'`, // pan right
+      `z='1.08':x='(iw-iw/zoom)*(1-${t})':y='ih/2-(ih/zoom/2)'`, // pan left
     ]
-    const parts = FRAMES.map((_, i) => `[${i}:v]zoompan=${moves[i % moves.length]}:d=${frames}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v${i}]`)
+    const UP = 4
+    const parts = FRAMES.map((_, i) => `[${i}:v]scale=${Math.round(W * 1.2) * UP}:-2:flags=lanczos,zoompan=${moves[i % moves.length]}:d=${frames}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v${i}]`)
     let last = 'v0'
     for (let i = 1; i < FRAMES.length; i++) {
       const offset = i * (SEC - FADE)

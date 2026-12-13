@@ -57,13 +57,13 @@ export function projectLocation(p: Pick<Project, 'location'>) {
   return [p.location.city, districtLabel(p.location.district)].filter(Boolean).join(', ') || null
 }
 
-export function ProjectCard({ project, size = 'md', priority }: { project: ProjectLike; size?: 'md' | 'lg'; priority?: boolean }) {
+export function ProjectCard({ project, size = 'md', priority, aspect }: { project: ProjectLike; size?: 'md' | 'lg'; priority?: boolean; aspect?: string }) {
   const cats = (project.categories ?? []).filter((c): c is ProjectCategory => typeof c === 'object').map((c) => c.title)
   const loc = projectLocation(project)
   return (
     <article className="group relative">
       <Img
-        aspect={size === 'lg' ? 'aspect-[4/5] md:aspect-[3/2]' : 'aspect-[4/5]'}
+        aspect={aspect ?? (size === 'lg' ? 'aspect-[4/5] md:aspect-[3/2]' : 'aspect-[4/5]')}
         imgClassName="transition-transform duration-[1200ms] ease-architect group-hover:scale-[1.04]"
         media={project.coverImage}
         priority={priority}

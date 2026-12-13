@@ -126,13 +126,13 @@ export function ProductFilters({ groups, priceRange, total }: { groups: FacetGro
   return (
     <>
       {/* Desktop sidebar */}
-      <aside aria-label="Product filters" className="hidden lg:block">
+      <aside aria-label="Product filters" className="hidden lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:self-start">
         <h2 className="eyebrow mb-2">Filter</h2>
         <FilterBody groups={groups} priceRange={priceRange} />
       </aside>
 
       {/* Toolbar (all sizes) – rendered into the results column via CSS grid order */}
-      <div className="col-span-full flex flex-wrap items-center justify-between gap-3 lg:col-start-2 lg:row-start-1">
+      <div className="col-span-full flex flex-wrap items-center justify-between gap-3 self-start lg:col-start-2 lg:row-start-1">
         <p aria-live="polite" className={cn('text-sm text-muted', pending && 'opacity-60')}>
           {total} {total === 1 ? 'product' : 'products'}
         </p>

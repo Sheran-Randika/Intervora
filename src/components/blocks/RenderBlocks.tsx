@@ -315,12 +315,21 @@ async function ProjectShowcase({ block }: { block: B<'projectShowcase'> }) {
           intro={block.intro}
           title={block.heading}
         />
-        <div className={cn('grid gap-x-6 gap-y-14 md:grid-cols-2 lg:grid-cols-12', dark && '[&_h3]:text-ivory [&_p]:text-sand')}>
-          {docs.map((p, i) => (
-            <Reveal className={cn(i % 4 === 0 ? 'lg:col-span-7' : i % 4 === 1 ? 'lg:col-span-5 lg:mt-24' : i % 4 === 2 ? 'lg:col-span-5' : 'lg:col-span-7 lg:-mt-24')} key={p.id}>
-              <ProjectCard project={p as Project} size={i % 4 === 0 || i % 4 === 3 ? 'lg' : 'md'} />
-            </Reveal>
-          ))}
+        {/* Editorial rows that alternate 7/5 and 5/7 columns. Every image in a row
+            has the same height, so captions align and nothing overlaps. A final
+            project without a partner spans the full width. */}
+        <div className={cn('grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-12 lg:gap-y-16', dark && '[&_h3]:text-ivory [&_p]:text-sand')}>
+          {docs.map((p, i) => {
+            const alone = i === docs.length - 1 && i % 2 === 0
+            const wide = i % 4 === 0 || i % 4 === 3
+            const span = alone ? 'md:col-span-2 lg:col-span-12' : wide ? 'lg:col-span-7' : 'lg:col-span-5'
+            const aspect = alone ? 'aspect-[4/3] md:aspect-[21/9]' : 'aspect-[4/3] lg:aspect-auto lg:h-[28rem] xl:h-[32rem]'
+            return (
+              <Reveal className={span} key={p.id}>
+                <ProjectCard aspect={aspect} project={p as Project} size={wide || alone ? 'lg' : 'md'} />
+              </Reveal>
+            )
+          })}
         </div>
       </Container>
     </section>

@@ -54,9 +54,9 @@ export async function ProductListing({ searchParams, category, basePath }: { sea
   ]
 
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[16rem_1fr]">
+    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[16rem_1fr] lg:grid-rows-[auto_1fr]">
       <ProductFilters groups={groups} priceRange={facets.priceRange} total={result.totalDocs} />
-      <div className="lg:col-start-2">
+      <div className="lg:col-start-2 lg:row-start-2">
         {result.docs.length ? (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-12 md:grid-cols-3 md:gap-x-6">
             {result.docs.map((p, i) => (
