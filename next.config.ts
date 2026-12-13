@@ -40,11 +40,41 @@ const nextConfig: NextConfig = {
   // Docker builds set NEXT_OUTPUT=standalone; Vercel ignores it.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   poweredByHeader: false,
+  // Keep serverless bundles lean (Vercel Hobby allows 12 functions; oversized
+  // bundles cannot be grouped). None of these are needed at runtime.
+  outputFileTracingExcludes: {
+    '*': [
+      '.git/**',
+      'media/**',
+      'private-documents/**',
+      '.e2e-uploads/**',
+      'src/seed/**',
+      'src/migrations/*.json',
+      'tests/**',
+      'playwright-report/**',
+      'test-results/**',
+      'tsconfig.tsbuildinfo',
+      'pnpm-lock.yaml',
+      '*.md',
+      'node_modules/@img/sharp-win32*/**',
+      'node_modules/typescript/**',
+      'node_modules/@swc/core*/**',
+      'node_modules/esbuild/**',
+      'node_modules/@esbuild/**',
+      'node_modules/playwright*/**',
+      'node_modules/@playwright/**',
+      'node_modules/monaco-editor/**',
+    ],
+  },
   images: {
     // Media is served by Payload at /api/media/file/* (URLs are made relative
     // by the media afterRead hook) or, with S3/R2 public access, from S3_PUBLIC_URL.
     localPatterns: [{ pathname: '/api/media/file/**' }],
-    remotePatterns: publicStorage ? [{ protocol: publicStorage.protocol.replace(':', '') as 'https' | 'http', hostname: publicStorage.hostname, pathname: '/**' }] : [],
+    remotePatterns: [
+      ...(publicStorage ? [{ protocol: publicStorage.protocol.replace(':', '') as 'https' | 'http', hostname: publicStorage.hostname, pathname: '/**' }] : []),
+      // Cloudinary media (CLOUDINARY_CLOUD_NAME), limited to this account's public uploads.
+      ...(process.env.CLOUDINARY_CLOUD_NAME ? [{ protocol: 'https' as const, hostname: 'res.cloudinary.com', pathname: `/${process.env.CLOUDINARY_CLOUD_NAME}/**` }] : []),
+    ],
     formats: ['image/avif', 'image/webp'],
   },
   webpack: (webpackConfig) => {

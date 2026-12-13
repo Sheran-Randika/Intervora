@@ -5,6 +5,7 @@ import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { searchPlugin } from '@payloadcms/plugin-search'
 import { seoPlugin } from '@payloadcms/plugin-seo'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
 import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
 import { buildConfig, type EmailAdapter, type Plugin } from 'payload'
@@ -37,6 +38,7 @@ import { PrivateDocuments } from './collections/content/PrivateDocuments'
 import { endpoints } from './endpoints'
 import { globals } from './globals'
 import { searchBeforeSync } from './lib/search/sync'
+import { cloudinaryAdapter } from './lib/storage/cloudinary'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -65,10 +67,35 @@ function emailAdapter(): EmailAdapter | Promise<EmailAdapter> | undefined {
   return undefined
 }
 
-const storagePlugins: Plugin[] =
-  process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+const cloudinary =
+  process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
+    ? { cloudName: process.env.CLOUDINARY_CLOUD_NAME, apiKey: process.env.CLOUDINARY_API_KEY, apiSecret: process.env.CLOUDINARY_API_SECRET }
+    : null
+const cloudinaryFolder = (process.env.CLOUDINARY_FOLDER || 'intervora').replace(/^\/+|\/+$/g, '')
+
+/** Upload collections handed to cloud storage never write to the (ephemeral) local disk. */
+const withoutLocalStorage = (slugs: string[]): Plugin => (config) => ({
+  ...config,
+  collections: (config.collections || []).map((c) => (slugs.includes(c.slug) ? { ...c, upload: { ...(typeof c.upload === 'object' ? c.upload : {}), disableLocalStorage: true } } : c)),
+})
+
+const storagePlugins: Plugin[] = cloudinary
+  ? [
+      withoutLocalStorage(['media', 'private-documents']),
+      cloudStoragePlugin({
+        alwaysInsertFields: true,
+        collections: {
+          // Public media is served straight from the Cloudinary CDN.
+          media: { adapter: cloudinaryAdapter(cloudinary, { folder: `${cloudinaryFolder}/media`, visibility: 'public' }), disablePayloadAccessControl: true },
+          // Private files: Payload access control first, then a short-lived signed link.
+          'private-documents': { adapter: cloudinaryAdapter(cloudinary, { folder: `${cloudinaryFolder}/private`, visibility: 'private' }) },
+        },
+      }),
+    ]
+  : process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
     ? [
         s3Storage({
+          alwaysInsertFields: true,
           collections: {
             // Public media may be served straight from a public bucket / CDN
             // (S3_PUBLIC_URL, e.g. an R2 custom domain); otherwise via Payload.
@@ -91,7 +118,15 @@ const storagePlugins: Plugin[] =
           },
         }),
       ]
-    : []
+    : [
+        // No cloud storage (local development): still register the storage
+        // fields (prefix, _objectKey) so every environment shares one schema.
+        cloudStoragePlugin({
+          enabled: false,
+          alwaysInsertFields: true,
+          collections: { media: { adapter: null }, 'private-documents': { adapter: null } },
+        }),
+      ]
 
 export default buildConfig({
   serverURL,

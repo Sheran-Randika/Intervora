@@ -19,14 +19,11 @@
 import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 import sharp from 'sharp'
-import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 
 import type { Media } from '@/payload-types'
 import { execute, sql } from '@/lib/db/sql'
 import { flushSiteCache } from './flush'
+import { hasFfmpeg, renderKenBurns } from './video'
 import manifest from './stock-manifest.json'
 
 type Entry = { url: string; source: string; creator: string | null; license: string; title: string | null }
@@ -76,63 +73,13 @@ async function replacePhotos(payload: Payload) {
   return replaced
 }
 
-function run(cmd: string, args: string[]) {
-  return new Promise<void>((resolve, reject) => {
-    const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] })
-    let err = ''
-    p.stderr.on('data', (d) => (err = (err + d).slice(-4000)))
-    p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err}`))))
-  })
-}
-
-/** Ken Burns style video: each frame slowly zooms/pans, joined with cross-fades. */
+/** Ken Burns hero video over the manifest's video frames (null without ffmpeg). */
 async function buildHeroVideo(payload: Payload): Promise<Buffer | null> {
-  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg'
-  try {
-    await run(ffmpeg, ['-version'])
-  } catch {
+  if (!(await hasFfmpeg())) {
     payload.logger.warn('ffmpeg not found – skipping hero video (install ffmpeg or set FFMPEG_PATH).')
     return null
   }
-  const tmp = await mkdtemp(path.join(os.tmpdir(), 'intervora-video-'))
-  try {
-    // 720p with a bitrate cap keeps the file around 4–5 MB; it sits behind a
-    // dark overlay, so higher resolution would cost bandwidth without visible gain.
-    const W = 1280, H = 720, FPS = 25, SEC = 5, FADE = 1
-    const inputs: string[] = []
-    for (const [i, f] of FRAMES.entries()) {
-      // Pre-crop to 16:9 with headroom for the zoom.
-      const img = await sharp(await download(f.url)).rotate().resize(Math.round(W * 1.2), Math.round(H * 1.2), { fit: 'cover' }).jpeg({ quality: 92 }).toBuffer()
-      const file = path.join(tmp, `f${i}.jpg`)
-      await writeFile(file, img)
-      // A single still per input: zoompan itself emits SEC*FPS frames from it.
-      inputs.push('-i', file)
-    }
-    const frames = SEC * FPS
-    // Motion is a pure function of the output frame number (`on`), so it is
-    // evenly paced, and kept gentle: an 8% zoom or pan over five seconds.
-    const t = `(on/${frames - 1})`
-    const moves = [
-      `z='1+0.08*${t}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow push in
-      `z='1.08-0.08*${t}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, // slow pull out
-      `z='1.08':x='(iw-iw/zoom)*${t}':y='ih/2-(ih/zoom/2)'`, // pan right
-      `z='1.08':x='(iw-iw/zoom)*(1-${t})':y='ih/2-(ih/zoom/2)'`, // pan left
-    ]
-    const UP = 4
-    const parts = FRAMES.map((_, i) => `[${i}:v]scale=${Math.round(W * 1.2) * UP}:-2:flags=lanczos,zoompan=${moves[i % moves.length]}:d=${frames}:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v${i}]`)
-    let last = 'v0'
-    for (let i = 1; i < FRAMES.length; i++) {
-      const offset = i * (SEC - FADE)
-      parts.push(`[${last}][v${i}]xfade=transition=fade:duration=${FADE}:offset=${offset}[x${i}]`)
-      last = `x${i}`
-    }
-    const out = path.join(tmp, 'hero.mp4')
-    await run(ffmpeg, ['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', `[${last}]`, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-maxrate', '1400k', '-bufsize', '2800k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out])
-    return await readFile(out)
-  } finally {
-    await rm(tmp, { recursive: true, force: true })
-  }
+  return renderKenBurns(await Promise.all(FRAMES.map((f) => download(f.url))))
 }
 
 async function addHeroVideo(payload: Payload) {

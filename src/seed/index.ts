@@ -121,8 +121,13 @@ async function seed() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD
   if (adminEmail && adminPassword) {
     if (adminPassword.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be at least 12 characters.')
-    await create(payload, 'users', { email: adminEmail, password: adminPassword, name: 'Administrator', roles: ['super-admin'] })
-    payload.logger.info(`Created super admin ${adminEmail}. Remove SEED_ADMIN_PASSWORD from your environment now.`)
+    const already = await payload.count({ collection: 'users', where: { email: { equals: adminEmail.toLowerCase() } }, overrideAccess: true })
+    if (already.totalDocs) {
+      payload.logger.info(`Administrator ${adminEmail} already exists – kept as is.`)
+    } else {
+      await create(payload, 'users', { email: adminEmail, password: adminPassword, name: 'Administrator', roles: ['super-admin'] })
+      payload.logger.info(`Created super admin ${adminEmail}. Remove SEED_ADMIN_PASSWORD from your environment now.`)
+    }
   } else {
     payload.logger.info('No SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD – create the first admin at /admin.')
   }
@@ -506,12 +511,12 @@ async function seed() {
   })
   // Dummy contact details – deliberately non-working values, replace in Settings → Contact.
   await g('contact-settings', {
-    phone: '+94 11 000 0000',
-    whatsapp: '+94 77 000 0000',
-    email: 'hello@intervora.example',
-    salesEmail: 'sales@intervora.example',
-    address: { line1: 'No. 00, Sample Road (demo address)', city: 'Colombo 05', district: 'colombo', postalCode: '00500' },
-    geo: { latitude: 6.8868, longitude: 79.8654 },
+    phone: '+94 70 570 4651',
+    whatsapp: '+94 70 570 4651',
+    email: 'sheranrandika@gmail.com',
+    salesEmail: 'sheranrandika@gmail.com',
+    address: { line1: 'No. 48G, Pallekanda Road', city: 'Walasmulla', district: 'hambantota', postalCode: '82450' },
+    geo: { latitude: 6.1516, longitude: 80.6937 },
     openingHours: [
       { days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:30', closes: '17:30' },
       { days: ['Saturday'], opens: '09:00', closes: '14:00' },

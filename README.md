@@ -84,7 +84,7 @@ CMS globals and never reach the browser; only `NEXT_PUBLIC_*` values are public.
 | --- | --- |
 | Database | `DATABASE_URL` (use the pooled URL on serverless), `DATABASE_POOL_MAX` |
 | Core | `PAYLOAD_SECRET`, `NEXT_PUBLIC_SERVER_URL` |
-| Storage | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_PUBLIC_URL` (CDN for public media). Without S3, files go to `./media` and `./private-documents` (development only). |
+| Storage | **Cloudinary** (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, optional `CLOUDINARY_FOLDER`) takes precedence; otherwise S3: `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_PUBLIC_URL` (CDN for public media). Without S3, files go to `./media` and `./private-documents` (development only). |
 | Email | `RESEND_API_KEY` **or** `SMTP_*`; `EMAIL_FROM`, `EMAIL_FROM_NAME`. Without either, emails are written to the log. |
 | PayHere | `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`, `PAYHERE_SANDBOX` |
 | Operations | `CRON_SECRET`, `ORDER_LINK_SECRET`, `PREVIEW_SECRET`, `INVENTORY_RESERVATION_MINUTES` |
@@ -108,22 +108,42 @@ CMS globals and never reach the browser; only `NEXT_PUBLIC_*` values are public.
 
 Call `GET /api/cron/maintenance` with `Authorization: Bearer $CRON_SECRET` every
 10–15 minutes. It releases expired stock reservations (cancelling unpaid online-payment
-orders), retries failed emails and prunes rate-limit rows. On Vercel this is already
-configured in [vercel.json](vercel.json):
+orders), retries failed emails and prunes rate-limit rows. [vercel.json](vercel.json)
+schedules it **once a day** (20:30 UTC = 02:00 in Sri Lanka), the most often Vercel's free
+Hobby plan allows:
 
 ```json
-{ "crons": [{ "path": "/api/cron/maintenance", "schedule": "*/15 * * * *" }] }
+{ "crons": [{ "path": "/api/cron/maintenance", "schedule": "30 20 * * *" }] }
 ```
 
-(Vercel sends `CRON_SECRET` automatically as the bearer token. Hobby plans only run
-crons once a day — use a Pro plan or an external scheduler for 15-minute runs.) Elsewhere use any
+(Vercel sends `CRON_SECRET` automatically as the bearer token.) For 15-minute runs on Hobby,
+add a free external scheduler such as cron-job.org calling the URL below with the bearer
+header, or move to Vercel Pro and set `*/15 * * * *`. Elsewhere use any
 scheduler, e.g. `curl -H "Authorization: Bearer $CRON_SECRET" https://example.lk/api/cron/maintenance`.
 
 ---
 
 ## 3. Deployment
 
-### Vercel + Neon/Supabase + Cloudflare R2 (recommended)
+### Vercel (Hobby) + Neon + Cloudinary (current setup)
+
+1. **Database:** Neon. Runtime `DATABASE_URL` uses the **pooled** host (`-pooler`);
+   run migrations and seeds against the direct host (same URL without `-pooler`).
+2. **Media:** Cloudinary (`CLOUDINARY_*`). Public media is served from
+   `res.cloudinary.com/<cloud>/…/intervora/media/`; private documents are uploaded as
+   Cloudinary *private* assets under `intervora/private/` and only reachable through
+   Payload's access control, which redirects to a 5-minute signed download link.
+3. **Email:** Gmail SMTP with an app password (`SMTP_HOST=smtp.gmail.com`, port 587).
+   Set `EMAIL_FROM` to the same Gmail address. Gmail allows about 500 messages a day;
+   switch to Resend with your own domain as volume grows.
+4. **Vercel:** import the repository, framework *Next.js*, install command `pnpm install`,
+   build command `pnpm migrate && pnpm build`. Add every variable from your
+   environment file under *Settings → Environment Variables* (Production). After the first
+   deploy set `NEXT_PUBLIC_SERVER_URL` to the real URL and redeploy.
+5. Hobby limits to keep in mind: request bodies are capped at 4.5 MB (large admin uploads
+   fail – compress images first), serverless functions have a time limit, and crons run daily.
+
+### Vercel + Neon/Supabase + Cloudflare R2
 
 1. **Database:** create a Postgres database (Neon or Supabase, region close to Sri Lanka,
    e.g. Singapore/Mumbai). Use the **pooled** connection string for `DATABASE_URL` and keep

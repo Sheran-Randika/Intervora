@@ -1,0 +1,13 @@
+# Never upload secrets or local data with `vercel deploy`.
+.env
+.env.*
+!.env.example
+media
+private-documents
+.e2e-uploads
+.next
+node_modules
+playwright-report
+test-results
+tsconfig.tsbuildinfo
+.vscode

@@ -7,7 +7,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
  */
 export function revalidateToken(): string | null {
   const secret = process.env.PAYLOAD_SECRET
-  return secret ? createHmac('sha256', secret).update('revalidate-all:v1').digest('hex') : null
+  return secret ? createHmac('sha256', secret).update('revalidate-all:v2').digest('hex') : null
 }
 
 export function isValidRevalidateToken(header: string | null): boolean {

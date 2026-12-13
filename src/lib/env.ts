@@ -26,6 +26,10 @@ const schema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_PUBLIC_URL: z.string().optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_FOLDER: z.string().optional(),
 
   EMAIL_FROM: z.string().optional(),
   EMAIL_FROM_NAME: z.string().optional(),
@@ -58,8 +62,8 @@ export function env(): Env {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n')
     throw new Error(`Invalid environment configuration:\n${issues}`)
   }
-  if (parsed.data.NODE_ENV === 'production' && !parsed.data.S3_BUCKET) {
-    console.warn('[env] S3_BUCKET is not set – uploads will be written to the local filesystem, which is not durable on serverless hosts.')
+  if (parsed.data.NODE_ENV === 'production' && !parsed.data.S3_BUCKET && !parsed.data.CLOUDINARY_CLOUD_NAME) {
+    console.warn('[env] Neither CLOUDINARY_* nor S3_* storage is set – uploads will be written to the local filesystem, which is not durable on serverless hosts.')
   }
   cached = parsed.data
   return cached

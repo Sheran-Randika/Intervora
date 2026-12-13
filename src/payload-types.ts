@@ -340,6 +340,8 @@ export interface Media {
    * Generated placeholder – replace before launch.
    */
   isPlaceholder?: boolean | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1866,6 +1868,8 @@ export interface PrivateDocument {
   ownerCustomer?: (number | null) | Customer;
   uploadedByEmail?: string | null;
   notes?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -4658,6 +4662,8 @@ export interface MediaSelect<T extends boolean = true> {
   caption?: T;
   credit?: T;
   isPlaceholder?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -4733,6 +4739,8 @@ export interface PrivateDocumentsSelect<T extends boolean = true> {
   ownerCustomer?: T;
   uploadedByEmail?: T;
   notes?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

@@ -5,5 +5,6 @@ import path from 'node:path'
  * separate databases on one machine (dev, e2e) keep separate files.
  */
 export function localUploadDir(collection: 'media' | 'private-documents'): string {
-  return path.resolve(process.cwd(), process.env.UPLOADS_DIR || '.', collection)
+  // turbopackIgnore: a runtime-only path; without it the build tracer copies the whole project into every function.
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.UPLOADS_DIR || '.', collection)
 }

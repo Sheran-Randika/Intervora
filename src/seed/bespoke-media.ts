@@ -20,7 +20,8 @@ import { flushSiteCache } from './flush'
 
 const ASSETS_DIR = path.resolve(process.cwd(), 'src/seed/assets')
 const CREDIT = 'Bespoke architectural visualisation created for Intervora.'
-const ctx = { disableRevalidate: true }
+/** A fresh context per call: Payload and plugins may write to it. */
+const ctx = () => ({ disableRevalidate: true })
 
 const CORE_SPECS: Record<string, { existingPrefix: string; alt: string }> = {
   'hero-interior': {
@@ -246,14 +247,14 @@ async function upsertMedia(payload: Payload, opts: { key: string; existingPrefix
       data: { alt: opts.alt, isPlaceholder: false, credit: CREDIT } as never,
       file: { data: opts.data, mimetype: 'image/jpeg', name: uploadName, size: opts.data.length },
       overrideAccess: true,
-      context: ctx,
+      context: ctx(),
     })) as Media
     const newUrl = updated.sizes?.card?.url ?? updated.url
     if (newUrl) {
-      await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/api/media/file/${searchPrefix}%`}`)
-      await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/api/media/file/${opts.key}%`}`)
+      await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/${searchPrefix}%`}`)
+      await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/${opts.key}%`}`)
       if (prevBase) {
-        await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/api/media/file/${prevBase}%`}`)
+        await execute(payload, sql`UPDATE search SET image_url = ${newUrl} WHERE image_url LIKE ${`%/${prevBase}%`}`)
       }
     }
     return updated
@@ -263,7 +264,7 @@ async function upsertMedia(payload: Payload, opts: { key: string; existingPrefix
     data: { alt: opts.alt, isPlaceholder: false, credit: CREDIT } as never,
     file: { data: opts.data, mimetype: 'image/jpeg', name: uploadName, size: opts.data.length },
     overrideAccess: true,
-    context: ctx,
+    context: ctx(),
   })) as Media
 }
 
@@ -392,7 +393,7 @@ async function main() {
         id: prod.id,
         data: { images: [media.id, ...existingImgs], _status: 'published' } as never,
         overrideAccess: true,
-        context: ctx,
+        context: ctx(),
       })
       const cardUrl = media.sizes?.card?.url ?? media.url
       if (cardUrl) {
@@ -417,7 +418,7 @@ async function main() {
           data: { alt: 'Architectural sequence of contemporary Sri Lankan interiors by Intervora', credit: CREDIT } as never,
           file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
           overrideAccess: true,
-          context: ctx,
+          context: ctx(),
         })
         heroVideoId = updatedVid.id
       } else {
@@ -426,7 +427,7 @@ async function main() {
           data: { alt: 'Architectural sequence of contemporary Sri Lankan interiors by Intervora', credit: CREDIT } as never,
           file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
           overrideAccess: true,
-          context: ctx,
+          context: ctx(),
         })
         heroVideoId = createdVid.id
       }
@@ -453,7 +454,7 @@ async function main() {
     }
   }
   if (homeChanged) {
-    await payload.updateGlobal({ slug: 'homepage', data: { layout: homeLayout, _status: 'published' } as never, overrideAccess: true, context: ctx })
+    await payload.updateGlobal({ slug: 'homepage', data: { layout: homeLayout, _status: 'published' } as never, overrideAccess: true, context: ctx() })
     payload.logger.info('✓ Homepage blocks updated (hero desktop, hero mobile, hero video, contractors CTA banner)')
   }
 
@@ -473,7 +474,7 @@ async function main() {
       }
     }
     if (aboutChanged) {
-      await payload.update({ collection: 'pages', id: aboutPage.id, data: { layout: aboutLayout, _status: 'published' } as never, overrideAccess: true, context: ctx })
+      await payload.update({ collection: 'pages', id: aboutPage.id, data: { layout: aboutLayout, _status: 'published' } as never, overrideAccess: true, context: ctx() })
       payload.logger.info('✓ About page hero and CTA banner updated')
     }
   }
@@ -499,7 +500,7 @@ async function main() {
       id: proj.id,
       data: { coverImage, gallery, _status: 'published' } as never,
       overrideAccess: true,
-      context: ctx,
+      context: ctx(),
     })
     if (proj.slug === 'demo-boutique-feature-wall' && mediaByKey['boutique-wall']) {
       const cardUrl = mediaByKey['boutique-wall'].sizes?.card?.url ?? mediaByKey['boutique-wall'].url
@@ -524,7 +525,7 @@ async function main() {
         id: postRes.docs[0].id,
         data: { heroImage: m.id, _status: 'published' } as never,
         overrideAccess: true,
-        context: ctx,
+        context: ctx(),
       })
       const cardUrl = m.sizes?.card?.url ?? m.url
       if (cardUrl) {
