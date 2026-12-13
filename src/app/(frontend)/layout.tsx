@@ -6,6 +6,8 @@ import { Toaster } from 'sonner'
 import { CookieConsent } from '@/components/layout/CookieConsent'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
+import { MobileTabBar } from '@/components/layout/MobileTabBar'
+import { PwaRegister } from '@/components/layout/Pwa'
 import { WhatsAppButton } from '@/components/layout/WhatsAppButton'
 import { isDraftMode } from '@/lib/data/payload'
 import { getGlobal, getLayoutData } from '@/lib/data/site'
@@ -33,11 +35,24 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: 'summary_large_image' },
     robots: seo.noindex ? { index: false, follow: false } : undefined,
     verification: seo.googleSiteVerification ? { google: seo.googleSiteVerification } : undefined,
-    icons: site.favicon && typeof site.favicon === 'object' && site.favicon.url ? { icon: site.favicon.url } : undefined,
+    applicationName: site.companyName,
+    icons: {
+      icon: site.favicon && typeof site.favicon === 'object' && site.favicon.url ? site.favicon.url : [{ url: '/icons/icon.svg', type: 'image/svg+xml' }, { url: '/icons/favicon-32.png', sizes: '32x32' }],
+      apple: '/icons/apple-touch-icon.png',
+    },
+    // iOS home-screen app: full-screen launch with the site name under the icon.
+    appleWebApp: { capable: true, title: site.companyName, statusBarStyle: 'default' },
+    formatDetection: { telephone: false },
   }
 }
 
-export const viewport: Viewport = { themeColor: '#1C2522', width: 'device-width', initialScale: 1 }
+export const viewport: Viewport = {
+  themeColor: '#1C2522',
+  width: 'device-width',
+  initialScale: 1,
+  // Draw under the iPhone notch/home indicator; safe areas are padded in CSS.
+  viewportFit: 'cover',
+}
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
   const [{ site, contact }, seo, draft] = await Promise.all([getLayoutData(), getGlobal('seo-settings'), isDraftMode()])
@@ -61,8 +76,10 @@ export default async function FrontendLayout({ children }: { children: React.Rea
         </main>
         <Footer />
         <WhatsAppButton companyName={site.companyName} phone={contact.whatsapp} />
+        <MobileTabBar />
+        <PwaRegister />
         <CookieConsent gaId={seo.gaMeasurementId} pixelId={seo.metaPixelId} />
-        <Toaster position="bottom-center" toastOptions={{ className: 'rounded-none! border-sand! bg-ivory! text-charcoal!' }} />
+        <Toaster mobileOffset={{ bottom: 'calc(var(--tabbar-h) + 16px)' }} position="bottom-center" toastOptions={{ className: 'rounded-none! border-sand! bg-ivory! text-charcoal!' }} />
         <JsonLd data={organizationJsonLd({ site, contact, seo })} />
       </body>
     </html>

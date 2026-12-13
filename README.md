@@ -171,6 +171,22 @@ recommended retention periods. Private documents (plans, IDs, certificates, cont
 are only ever served through Payload's access control. Customers can request export or
 deletion of their data via the contact page; staff handle this from the admin.
 
+### Installable app (PWA)
+
+The storefront installs like a native app on Android, iOS and desktop Chrome/Edge:
+
+- **Manifest:** `src/app/manifest.ts` (served at `/manifest.webmanifest`), using the company
+  name from Site settings. Icons are in `public/icons/`; replace `icon.svg` and the PNG
+  sizes with the final brand mark before launch.
+- **Service worker:** `public/sw.js`, registered in production only. HTML pages are never
+  cached, so prices, stock, carts and account pages are always live and nothing personal is
+  stored on the device. Hashed build assets are cached; public media is served
+  stale-while-revalidate (capped); offline navigations show `/offline`. Bump `VERSION` in
+  `sw.js` to discard old caches.
+- **Mobile UI:** a bottom tab bar (Home, Shop, Quote, Cart, Account) on phones, safe-area
+  padding for notched devices, and an "Install app" action in the mobile menu (on iOS, a
+  Share → Add to Home Screen hint). HTTPS is required for installation outside localhost.
+
 ---
 
 ## 4. Project layout

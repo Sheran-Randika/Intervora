@@ -7,10 +7,10 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
 import { ButtonLink } from '@/components/ui'
-import { Sheet } from '@/components/ui/overlays'
 import type { NavCategory, NavService } from '@/lib/data/site'
 import { cn } from '@/lib/utils/cn'
 import { CartCount } from './CartCount'
+import { MobileMenu } from './MobileMenu'
 import { SearchDialog } from './SearchDialog'
 
 export type HeaderNavItem = { label: string; href: string; megaMenu: 'none' | 'products' | 'services' }
@@ -23,9 +23,11 @@ type Props = {
   logo: { url: string; alt: string } | null
   cta: { label: string; href: string }
   announcement: string | null
+  phone?: string | null
+  whatsapp?: string | null
 }
 
-export function HeaderClient({ nav, categories, services, companyName, logo, cta, announcement }: Props) {
+export function HeaderClient({ nav, categories, services, companyName, logo, cta, announcement, phone, whatsapp }: Props) {
   const pathname = usePathname()
   const [open, setOpen] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -77,7 +79,7 @@ export function HeaderClient({ nav, categories, services, companyName, logo, cta
         className={cn('sticky top-0 z-40 border-b transition-colors duration-300', scrolled || open ? 'border-sand bg-ivory/95 backdrop-blur' : 'border-transparent bg-ivory')}
         onMouseLeave={leave}
       >
-        <div className="container-x flex h-[72px] items-center gap-3 sm:gap-6 lg:h-20">
+        <div className="container-x flex h-16 items-center gap-3 sm:gap-6 md:h-[72px] lg:h-20">
           <Link aria-label={`${companyName} – home`} className="flex min-w-0 items-center xl:shrink-0" href="/">
             {logo ? (
               <Image alt={logo.alt} className="h-9 w-auto max-w-[9.5rem] object-contain object-left sm:max-w-none" height={36} priority src={logo.url} width={160} />
@@ -134,7 +136,8 @@ export function HeaderClient({ nav, categories, services, companyName, logo, cta
             <Link aria-label="My account" className="hidden size-11 items-center justify-center hover:bg-sand-200 sm:inline-flex" href="/account">
               <User className="size-5" />
             </Link>
-            <Link aria-label="Shopping cart" className="relative inline-flex size-11 items-center justify-center hover:bg-sand-200" href="/cart">
+            {/* On phones the cart lives in the bottom tab bar. */}
+            <Link aria-label="Shopping cart" className="relative hidden size-11 items-center justify-center hover:bg-sand-200 md:inline-flex" href="/cart">
               <ShoppingBag className="size-5" />
               <CartCount />
             </Link>
@@ -222,98 +225,20 @@ export function HeaderClient({ nav, categories, services, companyName, logo, cta
         </div>
       </header>
 
-      <MobileNav categories={categories} cta={cta} nav={nav} onOpenChange={setMobileOpen} open={mobileOpen} services={services} />
+      <MobileMenu
+        categories={categories}
+        companyName={companyName}
+        cta={cta}
+        logo={logo}
+        nav={nav}
+        onOpenChange={setMobileOpen}
+        onSearch={() => setSearchOpen(true)}
+        open={mobileOpen}
+        phone={phone}
+        services={services}
+        whatsapp={whatsapp}
+      />
       <SearchDialog onOpenChange={setSearchOpen} open={searchOpen} />
     </>
-  )
-}
-
-function MobileNav({
-  open,
-  onOpenChange,
-  nav,
-  categories,
-  services,
-  cta,
-}: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-  nav: HeaderNavItem[]
-  categories: NavCategory[]
-  services: NavService[]
-  cta: { label: string; href: string }
-}) {
-  const [expanded, setExpanded] = useState<string | null>(null)
-  return (
-    <Sheet onOpenChange={onOpenChange} open={open} title="Menu">
-      <nav aria-label="Mobile" className="flex h-full flex-col">
-        <ul className="divide-y divide-sand border-b border-sand">
-          {nav.map((item) => {
-            const children =
-              item.megaMenu === 'products'
-                ? categories.map((c) => ({ key: c.id, label: c.title, href: `/products/category/${c.slug}`, sub: c.children.map((s) => ({ label: s.title, href: `/products/category/${s.slug}` })) }))
-                : item.megaMenu === 'services'
-                  ? services.map((s) => ({ key: s.id, label: s.title, href: `/services/${s.slug}`, sub: [] as { label: string; href: string }[] }))
-                  : null
-            const isOpen = expanded === item.href
-            return (
-              <li key={item.href}>
-                <div className="flex items-center">
-                  <Link className="flex-1 px-5 py-4 font-heading text-lg" href={item.href}>
-                    {item.label}
-                  </Link>
-                  {children ? (
-                    <button
-                      aria-expanded={isOpen}
-                      aria-label={`${isOpen ? 'Hide' : 'Show'} ${item.label}`}
-                      className="inline-flex size-14 items-center justify-center"
-                      onClick={() => setExpanded(isOpen ? null : item.href)}
-                      type="button"
-                    >
-                      <ChevronDown className={cn('size-5 transition-transform', isOpen && 'rotate-180')} />
-                    </button>
-                  ) : null}
-                </div>
-                {children && isOpen ? (
-                  <ul className="bg-white pb-3">
-                    {children.map((c) => (
-                      <li key={c.key}>
-                        <Link className="block px-8 py-2.5 text-[0.95rem]" href={c.href}>
-                          {c.label}
-                        </Link>
-                        {c.sub.length ? (
-                          <ul className="pb-1">
-                            {c.sub.map((s) => (
-                              <li key={s.href}>
-                                <Link className="block px-11 py-2 text-sm text-muted" href={s.href}>
-                                  {s.label}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-        <div className="mt-auto space-y-3 p-5">
-          <ButtonLink className="w-full" href={cta.href} size="lg">
-            {cta.label}
-          </ButtonLink>
-          <div className="grid grid-cols-2 gap-3">
-            <ButtonLink className="w-full" href="/account" variant="secondary">
-              My account
-            </ButtonLink>
-            <ButtonLink className="w-full" href="/trade#bulk-pricing" variant="secondary">
-              Bulk pricing
-            </ButtonLink>
-          </div>
-        </div>
-      </nav>
-    </Sheet>
   )
 }

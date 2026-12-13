@@ -24,22 +24,107 @@
 
   --ease-architect: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  --animate-sheet-in-right: sheet-in-right 420ms var(--ease-architect);
+  --animate-sheet-out-right: sheet-out-right 240ms cubic-bezier(0.4, 0, 1, 1);
+  --animate-sheet-in-left: sheet-in-left 420ms var(--ease-architect);
+  --animate-sheet-out-left: sheet-out-left 240ms cubic-bezier(0.4, 0, 1, 1);
+  --animate-fade-in: fade-in 300ms ease-out;
+  --animate-fade-out: fade-out 220ms ease-in;
+  --animate-rise-in: rise-in 520ms var(--ease-architect) both;
+
+  @keyframes sheet-in-right {
+    from {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+  @keyframes sheet-out-right {
+    to {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+  @keyframes sheet-in-left {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+  }
+  @keyframes sheet-out-left {
+    to {
+      transform: translate3d(-100%, 0, 0);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0);
+    }
+  }
+
   --text-display: clamp(2.75rem, 6vw + 0.5rem, 5.5rem);
   --text-display--line-height: 1.02;
   --text-display--letter-spacing: -0.025em;
 }
 
 @layer base {
+  /* Bottom-fixed UI coordinates through these variables. On phones the
+     app tab bar (MobileTabBar, class .app-tabbar) reserves its height and
+     absorbs the home-indicator inset; elsewhere bottom bars pad for it. */
+  :root {
+    --tabbar-h: 0px;
+    --fixed-bottom-pad: env(safe-area-inset-bottom);
+  }
+  @media (max-width: 767.98px) {
+    :root:has(.app-tabbar) {
+      --tabbar-h: calc(4rem + env(safe-area-inset-bottom));
+      --fixed-bottom-pad: 0px;
+    }
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
     scroll-padding-top: 6rem;
+    scroll-padding-bottom: var(--tabbar-h);
   }
 
   body {
     @apply bg-ivory text-charcoal font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
     line-height: 1.6;
+    padding-bottom: var(--tabbar-h);
+    /* viewport-fit=cover: keep content clear of the notch in landscape. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* No double-tap zoom delay on controls. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* iOS zooms into form fields under 16px; keep them at 16px on phones. */
+  @media (max-width: 767.98px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   h1,

@@ -31,7 +31,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // The service worker must always be revalidated so updates roll out promptly.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] },
+    ]
   },
   // Docker builds set NEXT_OUTPUT=standalone; Vercel ignores it.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,

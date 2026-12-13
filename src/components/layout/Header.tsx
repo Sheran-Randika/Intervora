@@ -12,7 +12,7 @@ const DEFAULT_NAV: HeaderNavItem[] = [
 ]
 
 export async function Header() {
-  const [header, site, categories, services] = await Promise.all([getGlobal('header', 0), getGlobal('site-settings'), getMenuCategories(), getMenuServices()])
+  const [header, site, contact, categories, services] = await Promise.all([getGlobal('header', 0), getGlobal('site-settings'), getGlobal('contact-settings', 0), getMenuCategories(), getMenuServices()])
   const nav: HeaderNavItem[] = header.navItems?.length
     ? header.navItems.map((n) => ({ label: n.label, href: n.href, megaMenu: n.megaMenu ?? 'none' }))
     : DEFAULT_NAV
@@ -26,7 +26,9 @@ export async function Header() {
       cta={{ label: header.ctaLabel || 'Get a Quote', href: header.ctaHref || '/request-quote' }}
       logo={logo}
       nav={nav}
+      phone={contact.phone}
       services={services}
+      whatsapp={contact.whatsapp}
     />
   )
 }

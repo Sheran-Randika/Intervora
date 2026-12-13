@@ -22,10 +22,10 @@ export function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: string; hideTitle?: boolean }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-charcoal/60" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-charcoal/60 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto bg-ivory p-6 shadow-2xl focus:outline-none md:p-8',
+          'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto bg-ivory p-6 shadow-2xl focus:outline-none data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in md:p-8',
           className,
         )}
         {...props}
@@ -50,6 +50,8 @@ export function Sheet({
   children,
   className,
   trigger,
+  header,
+  footer,
 }: {
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -58,27 +60,35 @@ export function Sheet({
   children: React.ReactNode
   className?: string
   trigger?: React.ReactNode
+  /** Replaces the visible title in the top bar (the title stays as the accessible name). */
+  header?: React.ReactNode
+  /** Pinned below the scrolling body, padded for the home indicator. */
+  footer?: React.ReactNode
 }) {
   return (
     <DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
       {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-charcoal/50" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-[2px] data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <DialogPrimitive.Content
           className={cn(
             'fixed top-0 z-50 flex h-dvh w-[min(100vw,26rem)] flex-col bg-ivory shadow-2xl focus:outline-none',
-            side === 'right' ? 'right-0' : 'left-0',
+            side === 'right'
+              ? 'right-0 data-[state=closed]:animate-sheet-out-right data-[state=open]:animate-sheet-in-right'
+              : 'left-0 data-[state=closed]:animate-sheet-out-left data-[state=open]:animate-sheet-in-left',
             className,
           )}
         >
-          <div className="flex h-16 items-center justify-between border-b border-sand px-5">
-            <DialogPrimitive.Title className="font-heading text-lg">{title}</DialogPrimitive.Title>
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-sand px-5">
+            <DialogPrimitive.Title className={cn('font-heading text-lg', header && 'sr-only')}>{title}</DialogPrimitive.Title>
+            {header}
             <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
             <DialogPrimitive.Close className="inline-flex size-11 items-center justify-center hover:bg-sand-200" aria-label="Close">
               <X className="size-5" />
             </DialogPrimitive.Close>
           </div>
-          <div className="flex-1 overflow-y-auto">{children}</div>
+          <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+          {footer ? <div className="shrink-0 border-t border-sand bg-ivory p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">{footer}</div> : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

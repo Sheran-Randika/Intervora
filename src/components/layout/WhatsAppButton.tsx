@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation'
 
 import { whatsappLink } from '@/lib/localisation/sri-lanka'
 
-const HIDDEN_ON = ['/checkout', '/cart', '/order-confirmation', '/login', '/register']
+const HIDDEN_ON = ['/checkout', '/cart', '/order-confirmation', '/login', '/register', '/offline']
 
 /**
  * Discreet WhatsApp button. Sits above the safe-area inset, stays clear of the
@@ -21,7 +21,7 @@ export function WhatsAppButton({ phone, companyName }: { phone?: string | null; 
       className="fixed right-4 z-30 inline-flex size-12 items-center justify-center bg-charcoal text-ivory shadow-lg transition-colors hover:bg-[#25D366] hover:text-charcoal md:right-6"
       href={href}
       rel="noopener noreferrer"
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom) + var(--consent-offset, 0px))' }}
+      style={{ bottom: 'calc(1rem + max(var(--tabbar-h), env(safe-area-inset-bottom)) + var(--consent-offset, 0px))' }}
       target="_blank"
     >
       <svg aria-hidden fill="currentColor" height="22" viewBox="0 0 24 24" width="22">

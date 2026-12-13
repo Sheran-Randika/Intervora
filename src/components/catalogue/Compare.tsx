@@ -66,7 +66,7 @@ export function CompareBar() {
   const items = useCompare()
   if (items.length === 0) return null
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-sand bg-white/95 backdrop-blur" role="region" aria-label="Product comparison">
+    <div className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 pb-[var(--fixed-bottom-pad)] border-t border-sand bg-white/95 backdrop-blur" role="region" aria-label="Product comparison">
       <div className="container-x flex flex-wrap items-center gap-3 py-3">
         <ul className="flex flex-1 flex-wrap gap-2">
           {items.map((i) => (

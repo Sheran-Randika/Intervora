@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react'
 
+import { cn } from '@/lib/utils/cn'
+
 export const CART_COUNT_COOKIE = 'cart-count'
 export const CART_EVENT = 'cart:updated'
 
@@ -24,11 +26,11 @@ function subscribe(onChange: () => void) {
   }
 }
 
-export function CartCount() {
+export function CartCount({ className }: { className?: string }) {
   const count = useSyncExternalStore(subscribe, readCount, () => 0)
   if (!count) return null
   return (
-    <span className="absolute right-1 top-1 inline-flex min-w-4 items-center justify-center bg-bronze px-1 text-[10px] font-semibold leading-4 text-charcoal">
+    <span className={cn('absolute right-1 top-1 inline-flex min-w-4 items-center justify-center bg-bronze px-1 text-[10px] font-semibold leading-4 text-charcoal', className)}>
       {count}
       <span className="sr-only"> items in cart</span>
     </span>

@@ -82,7 +82,7 @@ export function CookieConsent({ gaId, pixelId }: { gaId?: string | null; pixelId
       ) : null}
 
       {show ? (
-        <section aria-label="Cookie preferences" className="fixed inset-x-0 bottom-0 z-40 border-t border-sand bg-ivory shadow-[0_-12px_32px_-16px_rgba(28,37,34,0.3)]" role="region">
+        <section aria-label="Cookie preferences" className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 pb-[var(--fixed-bottom-pad)] border-t border-sand bg-ivory shadow-[0_-12px_32px_-16px_rgba(28,37,34,0.3)]" role="region">
           <div className="container-x flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl text-sm">
               <p className="font-medium">We use essential cookies to run this site.</p>
