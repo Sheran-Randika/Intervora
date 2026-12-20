@@ -1,8 +1,15 @@
 import sharp from 'sharp'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+
+export const PUBLIC_HERO_VIDEO_PATH = path.resolve(process.cwd(), 'public/videos/hero.mp4')
+export const PUBLIC_HERO_VIDEO_ALT =
+  'Ambient interior scene with backlit vertical fluted wall panelling and floor-to-ceiling black-framed glass overlooking a rainy forest'
+export const PUBLIC_HERO_VIDEO_CREDIT = 'Hero video sourced from public/videos/hero.mp4.'
+const MAX_DIRECT_HERO_BYTES = 8 * 1024 * 1024
 
 function run(cmd: string, args: string[]) {
   return new Promise<void>((resolve, reject) => {
@@ -66,6 +73,53 @@ export async function renderKenBurns(stills: Buffer[]): Promise<Buffer> {
     }
     const out = path.join(tmp, 'hero.mp4')
     await run(ffmpeg, ['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', `[${last}]`, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-maxrate', '1400k', '-bufsize', '2800k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out])
+    return await readFile(out)
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Load `public/videos/hero.mp4` when present, optimizing larger files with
+ * ffmpeg (strips audio, caps to 1080p seamless 19s loop with faststart).
+ */
+export async function loadPublicHeroVideo(): Promise<Buffer | null> {
+  if (!existsSync(PUBLIC_HERO_VIDEO_PATH)) return null
+  const info = await stat(PUBLIC_HERO_VIDEO_PATH)
+  if (info.size <= MAX_DIRECT_HERO_BYTES || !(await hasFfmpeg())) {
+    return readFile(PUBLIC_HERO_VIDEO_PATH)
+  }
+  const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg'
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'intervora-hero-opt-'))
+  try {
+    const out = path.join(tmp, 'hero-optimized.mp4')
+    await run(ffmpeg, [
+      '-y',
+      '-i',
+      PUBLIC_HERO_VIDEO_PATH,
+      '-t',
+      '20',
+      '-an',
+      '-filter_complex',
+      "[0:v]scale='min(1920,iw)':-2:flags=lanczos,split=2[a][b];[a]trim=start=0:end=1,setpts=PTS-STARTPTS[head];[b]trim=start=1:end=20,setpts=PTS-STARTPTS[body];[body][head]xfade=transition=fade:duration=1:offset=18,format=yuv420p[v]",
+      '-map',
+      '[v]',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'slow',
+      '-crf',
+      '25',
+      '-maxrate',
+      '2000k',
+      '-bufsize',
+      '4000k',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      out,
+    ])
     return await readFile(out)
   } finally {
     await rm(tmp, { recursive: true, force: true })

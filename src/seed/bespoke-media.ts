@@ -17,6 +17,7 @@ import path from 'node:path'
 import type { Media } from '@/payload-types'
 import { execute, sql } from '@/lib/db/sql'
 import { flushSiteCache } from './flush'
+import { loadPublicHeroVideo, PUBLIC_HERO_VIDEO_ALT, PUBLIC_HERO_VIDEO_CREDIT } from './video'
 
 const ASSETS_DIR = path.resolve(process.cwd(), 'src/seed/assets')
 const CREDIT = 'Bespoke architectural visualisation created for Intervora.'
@@ -26,7 +27,7 @@ const ctx = () => ({ disableRevalidate: true })
 const CORE_SPECS: Record<string, { existingPrefix: string; alt: string }> = {
   'hero-interior': {
     existingPrefix: 'hero-interior',
-    alt: 'Contemporary Sri Lankan living and lounge space with linear cove ceiling, fluted walnut wall panelling and black-framed glass partitions',
+    alt: 'Moody contemporary bedroom with backlit vertical fluted wall panels, dark timber flooring and floor-to-ceiling black-framed glass overlooking a rainy forest',
   },
   'ceiling-panels': {
     existingPrefix: 'ceiling-panels',
@@ -100,7 +101,7 @@ const CORE_SPECS: Record<string, { existingPrefix: string; alt: string }> = {
 
 const EXTRA_PAGE_MEDIA: Record<string, { alt: string }> = {
   'hero-interior-mobile': {
-    alt: 'Contemporary double-height interior with vertical fluted walnut wall panelling, gypsum cove ceiling and black-framed glazing',
+    alt: 'Floor-to-ceiling black-framed glass window overlooking a misty rainy forest in a dark contemporary bedroom',
   },
   'about-studio': {
     alt: 'Intervora design consultation table and architectural material library displaying wall panel, ceiling and hardware samples',
@@ -345,6 +346,7 @@ async function buildHeroVideoFromBuffers(frames: Buffer[]): Promise<Buffer | nul
 }
 
 async function main() {
+  const heroOnly = process.argv.includes('--hero-only')
   const manifestArg = process.argv.find((a) => a.startsWith('--manifest='))?.slice('--manifest='.length)
   const manifest: Record<string, string> = manifestArg && existsSync(manifestArg) ? JSON.parse(await readFile(manifestArg, 'utf8')) : {}
 
@@ -352,7 +354,8 @@ async function main() {
   const mediaByKey: Record<string, Media> = {}
   const bufferByKey: Record<string, Buffer> = {}
 
-  for (const [key, spec] of Object.entries(CORE_SPECS)) {
+  const coreEntries = heroOnly ? [['hero-interior', CORE_SPECS['hero-interior']] as const] : Object.entries(CORE_SPECS)
+  for (const [key, spec] of coreEntries) {
     const buf = await resolveAssetBuffer(key, manifest)
     if (!buf) {
       payload.logger.warn(`Skipping missing core asset: ${key}`)
@@ -363,7 +366,8 @@ async function main() {
     payload.logger.info(`✓ Core media: ${key} (id=${mediaByKey[key].id})`)
   }
 
-  for (const [key, spec] of Object.entries(EXTRA_PAGE_MEDIA)) {
+  const extraEntries = heroOnly ? [['hero-interior-mobile', EXTRA_PAGE_MEDIA['hero-interior-mobile']] as const] : Object.entries(EXTRA_PAGE_MEDIA)
+  for (const [key, spec] of extraEntries) {
     const buf = await resolveAssetBuffer(key, manifest)
     if (!buf) {
       payload.logger.warn(`Skipping missing page asset: ${key}`)
@@ -374,7 +378,8 @@ async function main() {
     payload.logger.info(`✓ Page media: ${key} (id=${mediaByKey[key].id})`)
   }
 
-  for (const [key, spec] of Object.entries(PRODUCT_MEDIA)) {
+  if (!heroOnly) {
+    for (const [key, spec] of Object.entries(PRODUCT_MEDIA)) {
     const buf = await resolveAssetBuffer(key, manifest)
     if (!buf) {
       payload.logger.warn(`Skipping missing product asset: ${key}`)
@@ -402,37 +407,39 @@ async function main() {
       payload.logger.info(`✓ Product ${sku} ← ${key}`)
     }
   }
+  }
 
   const videoFrameKeys = ['hero-interior', 'ceiling-panels', 'wall-panels', 'retail', 'gypsum', 'about-studio']
   const videoBuffers = videoFrameKeys.map((k) => bufferByKey[k]).filter((b): b is Buffer => Boolean(b))
   let heroVideoId: number | null = null
-  if (videoBuffers.length >= 4) {
-    payload.logger.info('Rendering hero-background.mp4 with ffmpeg…')
-    const mp4 = await buildHeroVideoFromBuffers(videoBuffers)
-    if (mp4) {
-      const existingVid = await payload.find({ collection: 'media', where: { filename: { like: 'hero-background' } }, limit: 1, depth: 0, overrideAccess: true })
-      if (existingVid.docs[0]) {
-        const updatedVid = await payload.update({
-          collection: 'media',
-          id: existingVid.docs[0].id,
-          data: { alt: 'Architectural sequence of contemporary Sri Lankan interiors by Intervora', credit: CREDIT } as never,
-          file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
-          overrideAccess: true,
-          context: ctx(),
-        })
-        heroVideoId = updatedVid.id
-      } else {
-        const createdVid = await payload.create({
-          collection: 'media',
-          data: { alt: 'Architectural sequence of contemporary Sri Lankan interiors by Intervora', credit: CREDIT } as never,
-          file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
-          overrideAccess: true,
-          context: ctx(),
-        })
-        heroVideoId = createdVid.id
-      }
-      payload.logger.info(`✓ Hero video rendered (id=${heroVideoId}, ${(mp4.length / 1024 / 1024).toFixed(1)} MB)`)
+  const publicVideo = await loadPublicHeroVideo()
+  const mp4 = publicVideo ?? (videoBuffers.length >= 4 ? await buildHeroVideoFromBuffers(videoBuffers) : null)
+  if (mp4) {
+    payload.logger.info(publicVideo ? 'Using hero video from public/videos/hero.mp4…' : 'Rendering hero-background.mp4 with ffmpeg…')
+    const videoAlt = publicVideo ? PUBLIC_HERO_VIDEO_ALT : 'Architectural sequence of contemporary Sri Lankan interiors by Intervora'
+    const videoCredit = publicVideo ? PUBLIC_HERO_VIDEO_CREDIT : CREDIT
+    const existingVid = await payload.find({ collection: 'media', where: { filename: { like: 'hero-background' } }, limit: 1, depth: 0, overrideAccess: true })
+    if (existingVid.docs[0]) {
+      const updatedVid = await payload.update({
+        collection: 'media',
+        id: existingVid.docs[0].id,
+        data: { alt: videoAlt, credit: videoCredit } as never,
+        file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
+        overrideAccess: true,
+        context: ctx(),
+      })
+      heroVideoId = updatedVid.id
+    } else {
+      const createdVid = await payload.create({
+        collection: 'media',
+        data: { alt: videoAlt, credit: videoCredit } as never,
+        file: { data: mp4, mimetype: 'video/mp4', name: 'hero-background-arch.mp4', size: mp4.length },
+        overrideAccess: true,
+        context: ctx(),
+      })
+      heroVideoId = createdVid.id
     }
+    payload.logger.info(`✓ Hero video ready (id=${heroVideoId}, ${(mp4.length / 1024 / 1024).toFixed(1)} MB)`)
   }
 
   const homepage = (await payload.findGlobal({ slug: 'homepage', depth: 0, overrideAccess: true })) as { layout?: Record<string, unknown>[] }
@@ -458,7 +465,8 @@ async function main() {
     payload.logger.info('✓ Homepage blocks updated (hero desktop, hero mobile, hero video, contractors CTA banner)')
   }
 
-  const aboutRes = await payload.find({ collection: 'pages', where: { slug: { equals: 'about' } }, limit: 1, depth: 0, overrideAccess: true })
+  if (!heroOnly) {
+    const aboutRes = await payload.find({ collection: 'pages', where: { slug: { equals: 'about' } }, limit: 1, depth: 0, overrideAccess: true })
   if (aboutRes.docs[0]) {
     const aboutPage = aboutRes.docs[0]
     const aboutLayout = [...((aboutPage.layout ?? []) as unknown as Record<string, unknown>[])]
@@ -533,6 +541,7 @@ async function main() {
       }
       payload.logger.info(`✓ Post ${slug} ← ${mediaKey}`)
     }
+  }
   }
 
   await flushSiteCache(payload)

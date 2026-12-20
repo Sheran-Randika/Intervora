@@ -23,7 +23,7 @@ import sharp from 'sharp'
 import type { Media } from '@/payload-types'
 import { execute, sql } from '@/lib/db/sql'
 import { flushSiteCache } from './flush'
-import { hasFfmpeg, renderKenBurns } from './video'
+import { hasFfmpeg, loadPublicHeroVideo, PUBLIC_HERO_VIDEO_ALT, PUBLIC_HERO_VIDEO_CREDIT, renderKenBurns } from './video'
 import manifest from './stock-manifest.json'
 
 type Entry = { url: string; source: string; creator: string | null; license: string; title: string | null }
@@ -94,12 +94,16 @@ async function addHeroVideo(payload: Payload) {
       return false
     }
   }
-  payload.logger.info('Rendering hero video with ffmpeg (about a minute)…')
-  const data = await buildHeroVideo(payload)
+  payload.logger.info('Preparing hero video…')
+  const publicVideo = await loadPublicHeroVideo()
+  const data = publicVideo ?? (await buildHeroVideo(payload))
   if (!data) return false
   const media = await payload.create({
     collection: 'media',
-    data: { alt: 'Slow-moving sequence of interior spaces', credit: 'Generated from CC0 photographs (see stock-manifest.json)' } as never,
+    data: {
+      alt: publicVideo ? PUBLIC_HERO_VIDEO_ALT : 'Slow-moving sequence of interior spaces',
+      credit: publicVideo ? PUBLIC_HERO_VIDEO_CREDIT : 'Generated from CC0 photographs (see stock-manifest.json)',
+    } as never,
     file: { data, mimetype: 'video/mp4', name: 'hero-background.mp4', size: data.length },
     overrideAccess: true,
     context: { disableRevalidate: true },
